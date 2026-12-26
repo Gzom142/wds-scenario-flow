@@ -68,7 +68,7 @@ function FlowCanvas({ nodes, edges, selectedNodeId, focusRequest, onSelect }) {
     nodesConnectable={false}
     elementsSelectable
   >
-    <Background gap={24} size={1} color="#ded9e8" />
+    <Background gap={24} size={1.3} color="#bce6fa" />
     <Controls showInteractive={false} />
     <MiniMap
       pannable
