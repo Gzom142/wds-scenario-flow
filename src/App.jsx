@@ -13,7 +13,7 @@ import Filter from './components/Filter.jsx'
 import SidePanel from './components/SidePanel.jsx'
 import StoryNavigator from './components/StoryNavigator.jsx'
 import StoryNode from './components/StoryNode.jsx'
-import { availableCharacters, initialEdges, initialNodes, troupes } from './data/storyData.js'
+import { availableCharacters, buildFlowEdges, compactRows, initialNodes, troupes } from './data/storyData.js'
 
 const nodeTypes = { story: StoryNode }
 const emptyFilter = { troupeId: '', characterId: '' }
@@ -90,15 +90,12 @@ export default function App() {
       (!filter.troupeId || node.data.troupeIds.some((id) => String(id) === filter.troupeId)) &&
       (!filter.characterId || node.data.characterIds.some((id) => String(id) === filter.characterId))
     )
-    const nextNodes = initialNodes.filter(matches)
-    const ids = new Set(nextNodes.map((node) => node.id))
-    const nextEdges = initialEdges.filter((edge) => (
-      ids.has(edge.source) &&
-      ids.has(edge.target) &&
-      (!filter.troupeId || edge.data.troupeIds.some((id) => String(id) === filter.troupeId))
-    ))
+    const nextNodes = filter.troupeId || filter.characterId
+      ? compactRows(initialNodes.filter(matches), filter)
+      : initialNodes
+    const nextEdges = buildFlowEdges(nextNodes, filter)
     return { nodes: nextNodes, edges: nextEdges }
-  }, [filter, initialNodes, initialEdges])
+  }, [filter])
 
   const selectedNode = nodes.find((node) => node.id === selectedNodeId) ?? null
   const selectNode = useCallback((node) => setSelectedNodeId(node.id), [])

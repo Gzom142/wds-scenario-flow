@@ -52,7 +52,7 @@ function compareStoriesByRelease(a, b) {
   return String(a.sourceId).localeCompare(String(b.sourceId), undefined, { numeric: true })
 }
 
-function buildAutomaticEdges(stories) {
+function buildAutomaticEdges(stories, troupeIdFilter) {
   const edgeMap = new Map()
   const addEdge = (source, target, troupeId) => {
     const key = `${source.id}->${target.id}`
@@ -67,6 +67,7 @@ function buildAutomaticEdges(stories) {
   }
 
   troupes.forEach((troupe) => {
+    if (troupeIdFilter && String(troupe.id) !== String(troupeIdFilter)) return
     const timeline = stories
       .filter((story) => (
         Number.isFinite(releaseTimestamp(story)) &&
@@ -174,7 +175,6 @@ function buildFlowData() {
   ]))
   const mainStories = stories.filter(({ kind }) => kind === 'main_chapter')
   const eventStories = stories.filter(({ kind }) => kind === 'event').sort(compareStoriesByRelease)
-  const automaticEdges = buildAutomaticEdges(stories)
 
   const toNode = (story, position) => {
     const music = story.musicId === null ? null : musicMap.get(String(story.musicId))
@@ -256,7 +256,40 @@ function buildFlowData() {
     nodes.push(toNode(story, position))
   })
 
-  const edges = automaticEdges.map((edge) => ({
+  return nodes
+}
+
+export function compactRows(nodes, { characterId } = {}) {
+  const { centerX, rowSpacing } = storiesDocument.layout
+  if (characterId) {
+    return [...nodes]
+      .sort((a, b) => compareStoriesByRelease(a.data, b.data))
+      .map((node, index) => ({ ...node, position: { x: centerX, y: index * rowSpacing } }))
+  }
+  // ノード配列はメイン・イベント別なので、元のY座標を基準に行順を復元する。
+  const rows = [...new Set(nodes.map(node => node.position.y))].sort((a, b) => a - b)
+  const positions = new Map(rows.map((y, index) => [y, index * rowSpacing]))
+  return nodes.map(node => {
+    const y = positions.get(node.position.y)
+    return y === node.position.y ? node : { ...node, position: { ...node.position, y } }
+  })
+}
+
+export function buildFlowEdges(nodes, { troupeId, characterId } = {}) {
+  const stories = nodes.map(node => node.data)
+  if (characterId) {
+    const timeline = stories.sort(compareStoriesByRelease)
+    const character = availableCharacters.find(c => String(c.id) === String(characterId))
+    return timeline.slice(1).map((target, index) => ({
+      id: `character-${characterId}-${timeline[index].id}-${target.id}`,
+      source: timeline[index].id,
+      target: target.id,
+      type: 'smoothstep',
+      style: { stroke: character?.color ?? '#006fa5', strokeWidth: 2 },
+    }))
+  }
+  const troupeMap = new Map(troupes.map((troupe) => [troupe.id, troupe]))
+  return buildAutomaticEdges(stories, troupeId).map((edge) => ({
     id: edge.id,
     source: edge.source,
     target: edge.target,
@@ -269,7 +302,6 @@ function buildFlowData() {
       strokeWidth: 2,
     },
   }))
-  return { nodes, edges }
 }
 
-export const { nodes: initialNodes, edges: initialEdges } = buildFlowData()
+export const initialNodes = buildFlowData()
